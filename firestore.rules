@@ -1,0 +1,786 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.token.email == 'rrpandit.in@gmail.com';
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validation helpers
+    function isValidPlatformConfig(data) {
+      return data.keys().hasAll([
+          'registrationOpen',
+          'paidServiceFeeLabel',
+          'paidServiceInstructions',
+          'policyVersion',
+          'primaryDomainHost',
+          'fallbackDomainHost',
+          'grievanceEmail',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'registrationOpen',
+          'paidServiceFeeLabel',
+          'paidServiceInstructions',
+          'policyVersion',
+          'termsSummaryNote',
+          'primaryDomainHost',
+          'fallbackDomainHost',
+          'lovableLandingUrl',
+          'grievanceEmail',
+          'autoSendApprovalEmail',
+          'approvalEmailSubject',
+          'approvalEmailBodyTemplate',
+          'updatedAt'
+        ])
+        && data.registrationOpen is bool
+        && data.paidServiceFeeLabel is string && data.paidServiceFeeLabel.size() <= 120
+        && data.paidServiceInstructions is string && data.paidServiceInstructions.size() <= 1000
+        && data.policyVersion is string && data.policyVersion.size() >= 1 && data.policyVersion.size() <= 40
+        && (!('termsSummaryNote' in data) || (data.termsSummaryNote is string && data.termsSummaryNote.size() <= 500))
+        && data.primaryDomainHost is string && data.primaryDomainHost.size() <= 120
+        && data.fallbackDomainHost is string && data.fallbackDomainHost.size() <= 120
+        && (!('lovableLandingUrl' in data) || (data.lovableLandingUrl is string && data.lovableLandingUrl.size() <= 300))
+        && data.grievanceEmail is string && data.grievanceEmail.size() <= 160
+        && (!('autoSendApprovalEmail' in data) || data.autoSendApprovalEmail is bool)
+        && (!('approvalEmailSubject' in data) || (data.approvalEmailSubject is string && data.approvalEmailSubject.size() <= 240))
+        && (!('approvalEmailBodyTemplate' in data) || (data.approvalEmailBodyTemplate is string && data.approvalEmailBodyTemplate.size() <= 3000))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSuperAdminVault(data) {
+      return data.keys().hasAll(['ownerEmail', 'userId', 'passwordHash', 'passwordSalt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerEmail', 'userId', 'passwordHash', 'passwordSalt', 'createdAt', 'updatedAt'])
+        && data.ownerEmail == 'rrpandit.in@gmail.com'
+        && data.userId is string && data.userId.size() >= 3 && data.userId.size() <= 80
+        && data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 256
+        && data.passwordSalt is string && data.passwordSalt.size() >= 16 && data.passwordSalt.size() <= 128
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminDrive(data) {
+      return data.keys().hasAll([
+          'email',
+          'label',
+          'quotaUsedBytes',
+          'quotaLimitBytes',
+          'usagePercent',
+          'priority',
+          'active',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'email',
+          'label',
+          'folderId',
+          'quotaUsedBytes',
+          'quotaLimitBytes',
+          'usagePercent',
+          'priority',
+          'active',
+          'lastCheckedAt',
+          'updatedAt'
+        ])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.label is string && data.label.size() <= 100
+        && (!('folderId' in data) || (data.folderId is string && data.folderId.size() <= 160))
+        && data.quotaUsedBytes is number && data.quotaUsedBytes >= 0
+        && data.quotaLimitBytes is number && data.quotaLimitBytes >= 0
+        && data.usagePercent is number && data.usagePercent >= 0 && data.usagePercent <= 100
+        && data.priority is number && data.priority >= 1 && data.priority <= 100
+        && data.active is bool
+        && (!('lastCheckedAt' in data) || (data.lastCheckedAt is string && data.lastCheckedAt.size() <= 60))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminAsset(data) {
+      return data.keys().hasAll([
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'driveAccountEmail',
+          'driveFileId',
+          'category',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'driveAccountEmail',
+          'driveFileId',
+          'category',
+          'createdAt'
+        ])
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.mimeType is string && data.mimeType.size() <= 120
+        && data.sizeBytes is number && data.sizeBytes >= 0
+        && data.driveAccountEmail is string && data.driveAccountEmail.size() <= 160
+        && data.driveFileId is string && data.driveFileId.size() >= 1 && data.driveFileId.size() <= 160
+        && data.category is string && data.category.size() <= 60
+        && data.createdAt == request.time;
+    }
+
+    function isValidTenantAccount(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'fullName',
+          'preferredSlug',
+          'templateType',
+          'status',
+          'policyVersionAccepted',
+          'canUseCustomDomain',
+          'canAddMultipleDomains',
+          'maxCustomDomains',
+          'allowVideoUploads',
+          'mustReacceptTerms',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'fullName',
+          'phone',
+          'institution',
+          'professionRole',
+          'rollNo',
+          'batch',
+          'pedagogySubjects',
+          'preferredSlug',
+          'templateType',
+          'status',
+          'statusReason',
+          'paymentNote',
+          'policyVersionAccepted',
+          'consentAcceptedAt',
+          'driveConnectedEmail',
+          'driveFolderId',
+          'canUseCustomDomain',
+          'canAddMultipleDomains',
+          'maxCustomDomains',
+          'allowVideoUploads',
+          'mustReacceptTerms',
+          'isPublicVisible',
+          'primaryCustomDomain',
+          'extraCustomDomains',
+          'lastDomainChangedAtMs',
+          'approvalEmailSent',
+          'approvalEmailSentAt',
+          'approvalEmailStatus',
+          'approvalEmailMessageId',
+          'approvalEmailError',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('institution' in data) || (data.institution is string && data.institution.size() <= 180))
+        && (!('professionRole' in data) || (data.professionRole is string && data.professionRole.size() <= 120))
+        && (!('rollNo' in data) || (data.rollNo is string && data.rollNo.size() <= 60))
+        && (!('batch' in data) || (data.batch is string && data.batch.size() <= 40))
+        && (!('pedagogySubjects' in data) || (data.pedagogySubjects is string && data.pedagogySubjects.size() <= 200))
+        && data.preferredSlug is string && data.preferredSlug.matches('^[a-z0-9-]{2,63}$')
+        && data.templateType in ['bed', 'med', 'educator']
+        && data.status in ['pending_verification', 'active', 'revoked']
+        && (!('statusReason' in data) || (data.statusReason is string && data.statusReason.size() <= 400))
+        && (!('paymentNote' in data) || (data.paymentNote is string && data.paymentNote.size() <= 300))
+        && data.policyVersionAccepted is string && data.policyVersionAccepted.size() <= 40
+        && (!('consentAcceptedAt' in data) || (data.consentAcceptedAt is string && data.consentAcceptedAt.size() <= 60))
+        && (!('driveConnectedEmail' in data) || (data.driveConnectedEmail is string && data.driveConnectedEmail.size() <= 160))
+        && (!('driveFolderId' in data) || (data.driveFolderId is string && data.driveFolderId.size() <= 160))
+        && data.canUseCustomDomain is bool
+        && data.canAddMultipleDomains is bool
+        && data.maxCustomDomains is number && data.maxCustomDomains >= 0 && data.maxCustomDomains <= 10
+        && data.allowVideoUploads is bool
+        && data.mustReacceptTerms is bool
+        && (!('isPublicVisible' in data) || data.isPublicVisible is bool)
+        && (!('primaryCustomDomain' in data) || (data.primaryCustomDomain is string && data.primaryCustomDomain.size() <= 128))
+        && (!('extraCustomDomains' in data) || (
+          data.extraCustomDomains is list
+          && data.extraCustomDomains.size() <= 10
+          && (data.extraCustomDomains.size() == 0 || data.extraCustomDomains[0] is string)
+        ))
+        && (!('lastDomainChangedAtMs' in data) || (data.lastDomainChangedAtMs is number && data.lastDomainChangedAtMs >= 0))
+        && (!('approvalEmailSent' in data) || data.approvalEmailSent is bool)
+        && (!('approvalEmailSentAt' in data) || (data.approvalEmailSentAt is string && data.approvalEmailSentAt.size() <= 60))
+        && (!('approvalEmailStatus' in data) || data.approvalEmailStatus in ['not_sent', 'sent', 'failed'])
+        && (!('approvalEmailMessageId' in data) || (data.approvalEmailMessageId is string && data.approvalEmailMessageId.size() <= 160))
+        && (!('approvalEmailError' in data) || (data.approvalEmailError is string && data.approvalEmailError.size() <= 400))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTenantItem(data, uid) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'ownerEmail',
+          'sectionKey',
+          'itemType',
+          'title',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'ownerEmail',
+          'sectionKey',
+          'itemType',
+          'title',
+          'subtitle',
+          'caption',
+          'subjectTag',
+          'classLevel',
+          'driveFileId',
+          'drivePreviewUrl',
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'isPublic',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid == uid
+        && data.ownerEmail is string && data.ownerEmail.size() <= 160
+        && data.sectionKey is string && data.sectionKey.size() >= 1 && data.sectionKey.size() <= 80
+        && data.itemType in ['photo', 'video', 'pdf', 'record', 'achievement']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 240))
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 1000))
+        && (!('subjectTag' in data) || (data.subjectTag is string && data.subjectTag.size() <= 120))
+        && (!('classLevel' in data) || (data.classLevel is string && data.classLevel.size() <= 80))
+        && (!('driveFileId' in data) || (data.driveFileId is string && data.driveFileId.size() <= 160))
+        && (!('drivePreviewUrl' in data) || (data.drivePreviewUrl is string && data.drivePreviewUrl.size() <= 360))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 200))
+        && (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 120))
+        && (!('sizeBytes' in data) || (data.sizeBytes is number && data.sizeBytes >= 0))
+        && data.isPublic is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTenantInquiry(data, uid) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'visitorName',
+          'visitorEmail',
+          'subject',
+          'message',
+          'kind',
+          'isRead',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'visitorName',
+          'visitorEmail',
+          'visitorPhone',
+          'organization',
+          'subject',
+          'message',
+          'kind',
+          'isRead',
+          'createdAt'
+        ])
+        && data.ownerUid == uid
+        && data.visitorName is string && data.visitorName.size() >= 2 && data.visitorName.size() <= 120
+        && data.visitorEmail is string && data.visitorEmail.size() >= 3 && data.visitorEmail.size() <= 160
+        && (!('visitorPhone' in data) || (data.visitorPhone is string && data.visitorPhone.size() <= 40))
+        && (!('organization' in data) || (data.organization is string && data.organization.size() <= 160))
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 180
+        && data.message is string && data.message.size() >= 4 && data.message.size() <= 2000
+        && data.kind in ['contact', 'resume_pass']
+        && data.isRead is bool
+        && data.createdAt == request.time;
+    }
+
+    function isValidPublicPortfolio(data) {
+      return data.keys().hasAll(['ownerUid', 'slug', 'status', 'templateType', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'slug',
+          'status',
+          'templateType',
+          'displayName',
+          'rollNo',
+          'batch',
+          'pedagogySubjects',
+          'preferredGrades',
+          'profilePhotoDriveUrl',
+          'isPublicVisible',
+          'headline',
+          'tagline',
+          'credentialLine',
+          'institution',
+          'location',
+          'publicEmail',
+          'aboutBody',
+          'philosophyBody',
+          'resumeDriveFileId',
+          'resumeDriveUrl',
+          'resumeFileName',
+          'semesters',
+          'internships',
+          'metrics',
+          'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.slug is string && data.slug.matches('^[a-z0-9-]{2,63}$')
+        && data.status in ['pending_verification', 'active', 'revoked']
+        && data.templateType in ['bed', 'med', 'educator']
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120
+        && (!('rollNo' in data) || (data.rollNo is string && data.rollNo.size() <= 60))
+        && (!('batch' in data) || (data.batch is string && data.batch.size() <= 40))
+        && (!('pedagogySubjects' in data) || (data.pedagogySubjects is string && data.pedagogySubjects.size() <= 200))
+        && (!('preferredGrades' in data) || (data.preferredGrades is string && data.preferredGrades.size() <= 160))
+        && (!('profilePhotoDriveUrl' in data) || (data.profilePhotoDriveUrl is string && data.profilePhotoDriveUrl.size() <= 360))
+        && (!('isPublicVisible' in data) || data.isPublicVisible is bool)
+        && (!('headline' in data) || (data.headline is string && data.headline.size() <= 220))
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 360))
+        && (!('credentialLine' in data) || (data.credentialLine is string && data.credentialLine.size() <= 240))
+        && (!('institution' in data) || (data.institution is string && data.institution.size() <= 180))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
+        && (!('publicEmail' in data) || (data.publicEmail is string && data.publicEmail.size() <= 160))
+        && (!('aboutBody' in data) || (data.aboutBody is string && data.aboutBody.size() <= 5000))
+        && (!('philosophyBody' in data) || (data.philosophyBody is string && data.philosophyBody.size() <= 5000))
+        && (!('resumeDriveFileId' in data) || (data.resumeDriveFileId is string && data.resumeDriveFileId.size() <= 160))
+        && (!('resumeDriveUrl' in data) || (data.resumeDriveUrl is string && data.resumeDriveUrl.size() <= 360))
+        && (!('resumeFileName' in data) || (data.resumeFileName is string && data.resumeFileName.size() <= 200))
+        && (!('semesters' in data) || (
+          data.semesters is list
+          && data.semesters.size() <= 6
+          && (data.semesters.size() == 0 || data.semesters[0] is map)
+        ))
+        && (!('internships' in data) || (
+          data.internships is list
+          && data.internships.size() <= 12
+          && (data.internships.size() == 0 || data.internships[0] is map)
+        ))
+        && (!('metrics' in data) || (
+          data.metrics is list
+          && data.metrics.size() <= 6
+          && (data.metrics.size() == 0 || data.metrics[0] is map)
+        ))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPublicPortfolioItem(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'slug',
+          'tenantStatus',
+          'sectionKey',
+          'itemType',
+          'title',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'slug',
+          'tenantStatus',
+          'sectionKey',
+          'itemType',
+          'title',
+          'subtitle',
+          'caption',
+          'subjectTag',
+          'classLevel',
+          'driveFileId',
+          'drivePreviewUrl',
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && data.slug is string && data.slug.matches('^[a-z0-9-]{2,63}$')
+        && data.tenantStatus in ['pending_verification', 'active', 'revoked']
+        && data.sectionKey is string && data.sectionKey.size() <= 80
+        && data.itemType in ['photo', 'video', 'pdf', 'record', 'achievement']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 240))
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 1000))
+        && (!('subjectTag' in data) || (data.subjectTag is string && data.subjectTag.size() <= 120))
+        && (!('classLevel' in data) || (data.classLevel is string && data.classLevel.size() <= 80))
+        && (!('driveFileId' in data) || (data.driveFileId is string && data.driveFileId.size() <= 160))
+        && (!('drivePreviewUrl' in data) || (data.drivePreviewUrl is string && data.drivePreviewUrl.size() <= 360))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 200))
+        && (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 120))
+        && (!('sizeBytes' in data) || (data.sizeBytes is number && data.sizeBytes >= 0))
+        && data.isPublic is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDomainMapping(data) {
+      return data.keys().hasAll(['hostname', 'ownerUid', 'slug', 'status', 'txtToken', 'isPrimary', 'updatedAt'])
+        && data.keys().hasOnly(['hostname', 'ownerUid', 'slug', 'status', 'txtToken', 'isPrimary', 'verifiedAt', 'updatedAt'])
+        && data.hostname is string && data.hostname.size() >= 3 && data.hostname.size() <= 128
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && data.slug is string && data.slug.matches('^[a-z0-9-]{2,63}$')
+        && data.status in ['pending_dns', 'active', 'revoked']
+        && data.txtToken is string && data.txtToken.size() <= 120
+        && data.isPrimary is bool
+        && (!('verifiedAt' in data) || (data.verifiedAt is string && data.verifiedAt.size() <= 60))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidConsentLog(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'policyVersion',
+          'acceptedTerms',
+          'acceptedPrivacy',
+          'acceptedAcceptableUse',
+          'antiForgeryAttested',
+          'acceptedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'policyVersion',
+          'acceptedTerms',
+          'acceptedPrivacy',
+          'acceptedAcceptableUse',
+          'antiForgeryAttested',
+          'userAgent',
+          'acceptedAt'
+        ])
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 160
+        && data.policyVersion is string && data.policyVersion.size() <= 40
+        && data.acceptedTerms == true
+        && data.acceptedPrivacy == true
+        && data.acceptedAcceptableUse == true
+        && data.antiForgeryAttested == true
+        && (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 300))
+        && data.acceptedAt == request.time;
+    }
+
+    function isValidAbuseReport(data) {
+      return data.keys().hasAll([
+          'targetSlug',
+          'reporterName',
+          'reporterEmail',
+          'category',
+          'details',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'targetSlug',
+          'targetDomain',
+          'reporterName',
+          'reporterEmail',
+          'category',
+          'details',
+          'status',
+          'createdAt'
+        ])
+        && data.targetSlug is string && data.targetSlug.size() <= 80
+        && (!('targetDomain' in data) || (data.targetDomain is string && data.targetDomain.size() <= 128))
+        && data.reporterName is string && data.reporterName.size() >= 2 && data.reporterName.size() <= 120
+        && data.reporterEmail is string && data.reporterEmail.size() >= 3 && data.reporterEmail.size() <= 160
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && data.details is string && data.details.size() >= 10 && data.details.size() <= 2000
+        && data.status in ['open', 'reviewed', 'action_taken', 'dismissed']
+        && data.createdAt == request.time;
+    }
+
+    function isValidEmailNotificationLog(data) {
+      return data.keys().hasAll([
+          'tenantUid',
+          'recipientEmail',
+          'recipientName',
+          'senderEmail',
+          'slug',
+          'templateType',
+          'subject',
+          'status',
+          'triggerSource',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'tenantUid',
+          'recipientEmail',
+          'recipientName',
+          'senderEmail',
+          'slug',
+          'templateType',
+          'subject',
+          'status',
+          'gmailMessageId',
+          'gmailThreadId',
+          'errorMessage',
+          'triggerSource',
+          'createdAt'
+        ])
+        && data.tenantUid is string && data.tenantUid.size() >= 1 && data.tenantUid.size() <= 128
+        && data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 160
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120
+        && data.senderEmail == 'rrpandit.in@gmail.com'
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 63
+        && data.templateType in ['bed', 'med', 'educator']
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 240
+        && data.status in ['sent', 'failed']
+        && (!('gmailMessageId' in data) || (data.gmailMessageId is string && data.gmailMessageId.size() <= 160))
+        && (!('gmailThreadId' in data) || (data.gmailThreadId is string && data.gmailThreadId.size() <= 160))
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 400))
+        && data.triggerSource in ['approval', 'retry', 'batch', 'test']
+        && data.createdAt == request.time;
+    }
+
+    // 1. Platform Config
+    match /platformConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidId(configId) && isValidPlatformConfig(incoming());
+      allow delete: if false;
+    }
+
+    // 2. Super Admin Vault (Step-2 User ID + Salted Password Hash)
+    match /platformSecrets/{secretId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidId(secretId) && isValidSuperAdminVault(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // 3. Super Admin Multi-Drive Pool & Admin Assets (never accessible to tenants)
+    match /adminDrives/{driveId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidId(driveId) && isValidAdminDrive(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    match /adminAssets/{assetId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidId(assetId) && isValidAdminAsset(incoming());
+      allow update: if isSuperAdmin() && isValidId(assetId) && isValidAdminAsset(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // 4. Tenant Accounts & Private Subcollections
+    match /tenants/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+
+      // New user registration: cannot self-approve or grant extra policies
+      allow create: if isValidId(uid)
+        && isValidTenantAccount(incoming())
+        && (
+          isSuperAdmin()
+          || (
+            isOwner(uid)
+            && incoming().uid == request.auth.uid
+            && incoming().email == request.auth.token.email
+            && incoming().email != 'rrpandit.in@gmail.com'
+            && incoming().status == 'pending_verification'
+            && incoming().canUseCustomDomain == true
+            && incoming().canAddMultipleDomains == false
+            && incoming().maxCustomDomains == 1
+            && incoming().allowVideoUploads == true
+            && incoming().mustReacceptTerms == false
+            && incoming().createdAt == request.time
+          )
+        );
+
+      // Tiered updates: Super Admin controls status/policies; owner can only edit safe profile/Drive/custom domain fields
+      allow update: if isValidId(uid)
+        && isValidTenantAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && (
+          isSuperAdmin()
+          || (
+            isOwner(uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'phone',
+              'institution',
+              'professionRole',
+              'rollNo',
+              'batch',
+              'pedagogySubjects',
+              'templateType',
+              'policyVersionAccepted',
+              'consentAcceptedAt',
+              'mustReacceptTerms',
+              'driveConnectedEmail',
+              'driveFolderId',
+              'primaryCustomDomain',
+              'extraCustomDomains',
+              'lastDomainChangedAtMs',
+              'updatedAt'
+            ])
+            && incoming().status == existing().status
+            && incoming().canUseCustomDomain == existing().canUseCustomDomain
+            && incoming().canAddMultipleDomains == existing().canAddMultipleDomains
+            && incoming().maxCustomDomains == existing().maxCustomDomains
+            && incoming().allowVideoUploads == existing().allowVideoUploads
+          )
+        );
+
+      allow delete: if isValidId(uid) && (isOwner(uid) || isSuperAdmin());
+
+      match /items/{itemId} {
+        allow get, list: if isOwner(uid) || isSuperAdmin();
+        allow create: if isValidId(itemId)
+          && isValidTenantItem(incoming(), uid)
+          && (
+            isSuperAdmin()
+            || (
+              isOwner(uid)
+              && get(/databases/$(database)/documents/tenants/$(uid)).data.status == 'active'
+              && incoming().createdAt == request.time
+            )
+          );
+        allow update: if isValidId(itemId)
+          && isValidTenantItem(incoming(), uid)
+          && (isSuperAdmin() || (isOwner(uid) && get(/databases/$(database)/documents/tenants/$(uid)).data.status == 'active'));
+        allow delete: if isValidId(itemId) && (isOwner(uid) || isSuperAdmin());
+      }
+
+      match /inquiries/{inquiryId} {
+        allow get, list: if isOwner(uid) || isSuperAdmin();
+        allow create: if isValidId(inquiryId)
+          && isValidTenantInquiry(incoming(), uid)
+          && incoming().isRead == false
+          && get(/databases/$(database)/documents/tenants/$(uid)).data.status == 'active';
+        allow update: if isValidId(inquiryId)
+          && (isOwner(uid) || isSuperAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        allow delete: if isValidId(inquiryId) && (isOwner(uid) || isSuperAdmin());
+      }
+    }
+
+    // 5. Public Portfolio Projection (no private PII)
+    match /publicPortfolios/{slug} {
+      allow get: if isValidId(slug)
+        && (
+          resource == null
+          || existing().status == 'active'
+          || isSuperAdmin()
+          || (isSignedIn() && existing().ownerUid == request.auth.uid)
+        );
+      allow list: if resource.data.status == 'active'
+        || isSuperAdmin()
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update: if isValidId(slug)
+        && isValidPublicPortfolio(incoming())
+        && (
+          isSuperAdmin()
+          || (
+            isSignedIn()
+            && incoming().ownerUid == request.auth.uid
+            && get(/databases/$(database)/documents/tenants/$(request.auth.uid)).data.status == 'active'
+            && incoming().status == 'active'
+          )
+        );
+      allow delete: if isValidId(slug) && (isSuperAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+
+      match /items/{itemId} {
+        allow get, list: if (resource.data.isPublic == true && resource.data.tenantStatus == 'active')
+          || isSuperAdmin()
+          || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+        allow create, update: if isValidId(itemId)
+          && isValidPublicPortfolioItem(incoming())
+          && (
+            isSuperAdmin()
+            || (
+              isSignedIn()
+              && incoming().ownerUid == request.auth.uid
+              && get(/databases/$(database)/documents/tenants/$(request.auth.uid)).data.status == 'active'
+              && incoming().tenantStatus == 'active'
+            )
+          );
+        allow delete: if isValidId(itemId) && (isSuperAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      }
+    }
+
+    // 6. Domain Directory Registry
+    match /domainDirectory/{hostname} {
+      allow get: if isValidId(hostname);
+      allow list: if isSuperAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(hostname)
+        && isValidDomainMapping(incoming())
+        && (
+          isSuperAdmin()
+          || (
+            isSignedIn()
+            && incoming().ownerUid == request.auth.uid
+            && (
+              incoming().status == 'pending_dns'
+              || get(/databases/$(database)/documents/tenants/$(request.auth.uid)).data.status == 'active'
+            )
+          )
+        );
+      allow update: if isValidId(hostname)
+        && isValidDomainMapping(incoming())
+        && (
+          isSuperAdmin()
+          || (
+            isSignedIn()
+            && existing().ownerUid == request.auth.uid
+            && incoming().ownerUid == existing().ownerUid
+          )
+        );
+      allow delete: if isValidId(hostname) && (isSuperAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+    }
+
+    // 7. Immutable Consent Audit Logs
+    match /consentLogs/{logId} {
+      allow get: if isValidId(logId) && (isSuperAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(logId) && isSignedIn() && isValidConsentLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // 8. Intermediary Safe Harbor Abuse & Takedown Reports
+    match /abuseReports/{reportId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(reportId)
+        && isValidAbuseReport(incoming())
+        && incoming().status == 'open';
+      allow update: if isSuperAdmin()
+        && isValidId(reportId)
+        && isValidAbuseReport(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // 9. Automated Gmail Notification Delivery Audit Log (Immutable)
+    match /emailNotifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isSuperAdmin() || (isSignedIn() && existing().tenantUid == request.auth.uid));
+      allow list: if isSuperAdmin() || (isSignedIn() && resource.data.tenantUid == request.auth.uid);
+      allow create: if isSuperAdmin() && isValidId(notificationId) && isValidEmailNotificationLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

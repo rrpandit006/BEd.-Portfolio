@@ -1,0 +1,357 @@
+{
+  "entities": {
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global platform configuration, pricing notice, policy version, and fallback domain settings.",
+      "type": "object",
+      "properties": {
+        "registrationOpen": { "type": "boolean" },
+        "paidServiceFeeLabel": { "type": "string", "maxLength": 120 },
+        "paidServiceInstructions": { "type": "string", "maxLength": 1000 },
+        "policyVersion": { "type": "string", "maxLength": 40 },
+        "termsSummaryNote": { "type": "string", "maxLength": 500 },
+        "primaryDomainHost": { "type": "string", "maxLength": 120 },
+        "fallbackDomainHost": { "type": "string", "maxLength": 120 },
+        "lovableLandingUrl": { "type": "string", "maxLength": 300 },
+        "grievanceEmail": { "type": "string", "maxLength": 160 },
+        "autoSendApprovalEmail": { "type": "boolean" },
+        "approvalEmailSubject": { "type": "string", "maxLength": 240 },
+        "approvalEmailBodyTemplate": { "type": "string", "maxLength": 3000 }
+      },
+      "required": [
+        "registrationOpen",
+        "paidServiceFeeLabel",
+        "paidServiceInstructions",
+        "policyVersion",
+        "primaryDomainHost",
+        "fallbackDomainHost",
+        "grievanceEmail"
+      ]
+    },
+    "SuperAdminVault": {
+      "title": "SuperAdminVault",
+      "description": "Private Step-2 Super Admin User ID and salted PBKDF2 password hash for rrpandit.in@gmail.com.",
+      "type": "object",
+      "properties": {
+        "ownerEmail": { "type": "string", "maxLength": 160 },
+        "userId": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "passwordHash": { "type": "string", "maxLength": 256 },
+        "passwordSalt": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["ownerEmail", "userId", "passwordHash", "passwordSalt"]
+    },
+    "AdminDriveAccount": {
+      "title": "AdminDriveAccount",
+      "description": "Connected Google Drive account in the Super Admin multi-drive storage pool with 75% failover threshold.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "label": { "type": "string", "maxLength": 100 },
+        "folderId": { "type": "string", "maxLength": 160 },
+        "quotaUsedBytes": { "type": "number" },
+        "quotaLimitBytes": { "type": "number" },
+        "usagePercent": { "type": "number" },
+        "priority": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["email", "label", "quotaUsedBytes", "quotaLimitBytes", "usagePercent", "priority", "active"]
+    },
+    "AdminAsset": {
+      "title": "AdminAsset",
+      "description": "Platform or moderation export file stored in one of the Super Admin multi-drive accounts.",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "sizeBytes": { "type": "number" },
+        "driveAccountEmail": { "type": "string", "maxLength": 160 },
+        "driveFileId": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["fileName", "mimeType", "sizeBytes", "driveAccountEmail", "driveFileId", "category"]
+    },
+    "TenantAccount": {
+      "title": "TenantAccount",
+      "description": "Registered user tenant profile, verification status, custom domain state, and Super Admin policy flags.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "institution": { "type": "string", "maxLength": 180 },
+        "professionRole": { "type": "string", "maxLength": 120 },
+        "rollNo": { "type": "string", "maxLength": 60 },
+        "batch": { "type": "string", "maxLength": 40 },
+        "pedagogySubjects": { "type": "string", "maxLength": 200 },
+        "preferredSlug": { "type": "string", "minLength": 2, "maxLength": 63, "pattern": "^[a-z0-9-]+$" },
+        "templateType": { "type": "string", "enum": ["bed", "med", "educator"] },
+        "status": { "type": "string", "enum": ["pending_verification", "active", "revoked"] },
+        "statusReason": { "type": "string", "maxLength": 400 },
+        "paymentNote": { "type": "string", "maxLength": 300 },
+        "policyVersionAccepted": { "type": "string", "maxLength": 40 },
+        "driveConnectedEmail": { "type": "string", "maxLength": 160 },
+        "driveFolderId": { "type": "string", "maxLength": 160 },
+        "canUseCustomDomain": { "type": "boolean" },
+        "canAddMultipleDomains": { "type": "boolean" },
+        "maxCustomDomains": { "type": "number" },
+        "allowVideoUploads": { "type": "boolean" },
+        "mustReacceptTerms": { "type": "boolean" },
+        "isPublicVisible": { "type": "boolean" },
+        "primaryCustomDomain": { "type": "string", "maxLength": 128 },
+        "lastDomainChangedAtMs": { "type": "number" },
+        "approvalEmailSent": { "type": "boolean" },
+        "approvalEmailStatus": { "type": "string", "enum": ["not_sent", "sent", "failed"] },
+        "approvalEmailMessageId": { "type": "string", "maxLength": 160 },
+        "approvalEmailError": { "type": "string", "maxLength": 400 }
+      },
+      "required": [
+        "uid",
+        "email",
+        "fullName",
+        "preferredSlug",
+        "templateType",
+        "status",
+        "policyVersionAccepted",
+        "canUseCustomDomain",
+        "canAddMultipleDomains",
+        "maxCustomDomains",
+        "allowVideoUploads",
+        "mustReacceptTerms"
+      ]
+    },
+    "TenantPortfolioItem": {
+      "title": "TenantPortfolioItem",
+      "description": "Tenant portfolio file, marksheet, achievement, or page item stored in the user's own Google Drive.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 160 },
+        "sectionKey": { "type": "string", "maxLength": 80 },
+        "itemType": { "type": "string", "enum": ["photo", "video", "pdf", "record", "achievement"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "caption": { "type": "string", "maxLength": 1000 },
+        "subjectTag": { "type": "string", "maxLength": 120 },
+        "classLevel": { "type": "string", "maxLength": 80 },
+        "driveFileId": { "type": "string", "maxLength": 160 },
+        "drivePreviewUrl": { "type": "string", "maxLength": 360 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "sizeBytes": { "type": "number" },
+        "isPublic": { "type": "boolean" }
+      },
+      "required": ["ownerUid", "ownerEmail", "sectionKey", "itemType", "title", "isPublic"]
+    },
+    "TenantInquiry": {
+      "title": "TenantInquiry",
+      "description": "Contact inquiry or 30-day resume pass request submitted by a visitor to a user's portfolio.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "visitorName": { "type": "string", "maxLength": 120 },
+        "visitorEmail": { "type": "string", "maxLength": 160 },
+        "visitorPhone": { "type": "string", "maxLength": 40 },
+        "organization": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 180 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "kind": { "type": "string", "enum": ["contact", "resume_pass"] },
+        "isRead": { "type": "boolean" }
+      },
+      "required": ["ownerUid", "visitorName", "visitorEmail", "subject", "message", "kind", "isRead"]
+    },
+    "PublicPortfolio": {
+      "title": "PublicPortfolio",
+      "description": "Publicly visible portfolio layout and non-sensitive display profile isolated from private tenant PII.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 63, "pattern": "^[a-z0-9-]+$" },
+        "status": { "type": "string", "enum": ["pending_verification", "active", "revoked"] },
+        "templateType": { "type": "string", "enum": ["bed", "med", "educator"] },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "rollNo": { "type": "string", "maxLength": 60 },
+        "batch": { "type": "string", "maxLength": 40 },
+        "pedagogySubjects": { "type": "string", "maxLength": 200 },
+        "preferredGrades": { "type": "string", "maxLength": 160 },
+        "profilePhotoDriveUrl": { "type": "string", "maxLength": 360 },
+        "isPublicVisible": { "type": "boolean" },
+        "headline": { "type": "string", "maxLength": 220 },
+        "tagline": { "type": "string", "maxLength": 360 },
+        "credentialLine": { "type": "string", "maxLength": 240 },
+        "institution": { "type": "string", "maxLength": 180 },
+        "location": { "type": "string", "maxLength": 120 },
+        "publicEmail": { "type": "string", "maxLength": 160 },
+        "aboutBody": { "type": "string", "maxLength": 5000 },
+        "philosophyBody": { "type": "string", "maxLength": 5000 },
+        "resumeDriveFileId": { "type": "string", "maxLength": 160 },
+        "resumeDriveUrl": { "type": "string", "maxLength": 360 },
+        "resumeFileName": { "type": "string", "maxLength": 200 },
+        "semesters": { "type": "array" },
+        "internships": { "type": "array" }
+      },
+      "required": ["ownerUid", "slug", "status", "templateType", "displayName"]
+    },
+    "PublicPortfolioItem": {
+      "title": "PublicPortfolioItem",
+      "description": "Public mirror of an approved user's published portfolio file or record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 63 },
+        "tenantStatus": { "type": "string", "enum": ["pending_verification", "active", "revoked"] },
+        "sectionKey": { "type": "string", "maxLength": 80 },
+        "itemType": { "type": "string", "enum": ["photo", "video", "pdf", "record", "achievement"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "caption": { "type": "string", "maxLength": 1000 },
+        "subjectTag": { "type": "string", "maxLength": 120 },
+        "classLevel": { "type": "string", "maxLength": 80 },
+        "driveFileId": { "type": "string", "maxLength": 160 },
+        "drivePreviewUrl": { "type": "string", "maxLength": 360 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "sizeBytes": { "type": "number" },
+        "isPublic": { "type": "boolean" }
+      },
+      "required": ["ownerUid", "slug", "tenantStatus", "sectionKey", "itemType", "title", "isPublic"]
+    },
+    "DomainMapping": {
+      "title": "DomainMapping",
+      "description": "Verified hostname or subdomain lookup mapping to a tenant slug.",
+      "type": "object",
+      "properties": {
+        "hostname": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 63 },
+        "status": { "type": "string", "enum": ["pending_dns", "active", "revoked"] },
+        "txtToken": { "type": "string", "maxLength": 120 },
+        "isPrimary": { "type": "boolean" }
+      },
+      "required": ["hostname", "ownerUid", "slug", "status", "txtToken", "isPrimary"]
+    },
+    "ConsentAuditLog": {
+      "title": "ConsentAuditLog",
+      "description": "Immutable legal audit record when a user accepts Terms of Service, Privacy Policy, and Anti-Forgery AUP.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "policyVersion": { "type": "string", "maxLength": 40 },
+        "acceptedTerms": { "type": "boolean" },
+        "acceptedPrivacy": { "type": "boolean" },
+        "acceptedAcceptableUse": { "type": "boolean" },
+        "antiForgeryAttested": { "type": "boolean" },
+        "userAgent": { "type": "string", "maxLength": 300 }
+      },
+      "required": [
+        "uid",
+        "email",
+        "policyVersion",
+        "acceptedTerms",
+        "acceptedPrivacy",
+        "acceptedAcceptableUse",
+        "antiForgeryAttested"
+      ]
+    },
+    "AbuseReport": {
+      "title": "AbuseReport",
+      "description": "Intermediary safe-harbor abuse, copyright takedown, or forged-document report.",
+      "type": "object",
+      "properties": {
+        "targetSlug": { "type": "string", "maxLength": 80 },
+        "targetDomain": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 120 },
+        "reporterEmail": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "action_taken", "dismissed"] }
+      },
+      "required": ["targetSlug", "reporterName", "reporterEmail", "category", "details", "status"]
+    },
+    "EmailNotificationLog": {
+      "title": "EmailNotificationLog",
+      "description": "Immutable delivery audit log for automated Gmail approval confirmation emails sent by the Super Admin.",
+      "type": "object",
+      "properties": {
+        "tenantUid": { "type": "string", "maxLength": 128 },
+        "recipientEmail": { "type": "string", "maxLength": 160 },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "senderEmail": { "type": "string", "maxLength": 160 },
+        "slug": { "type": "string", "maxLength": 63 },
+        "templateType": { "type": "string", "enum": ["bed", "med", "educator"] },
+        "subject": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["sent", "failed"] },
+        "gmailMessageId": { "type": "string", "maxLength": 160 },
+        "gmailThreadId": { "type": "string", "maxLength": 160 },
+        "errorMessage": { "type": "string", "maxLength": 400 },
+        "triggerSource": { "type": "string", "enum": ["approval", "retry", "batch", "test"] }
+      },
+      "required": [
+        "tenantUid",
+        "recipientEmail",
+        "recipientName",
+        "senderEmail",
+        "slug",
+        "templateType",
+        "subject",
+        "status",
+        "triggerSource"
+      ]
+    }
+  },
+  "firestore": {
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Global service policies, pricing info, and policy version."
+    },
+    "/platformSecrets/{secretId}": {
+      "schema": { "$ref": "#/entities/SuperAdminVault" },
+      "description": "Private Super Admin User ID and salted PBKDF2 password hash."
+    },
+    "/adminDrives/{driveId}": {
+      "schema": { "$ref": "#/entities/AdminDriveAccount" },
+      "description": "Super Admin multi-drive storage pool accounts."
+    },
+    "/adminAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/AdminAsset" },
+      "description": "Super Admin platform assets stored across connected admin drives."
+    },
+    "/tenants/{uid}": {
+      "schema": { "$ref": "#/entities/TenantAccount" },
+      "description": "Private tenant account status, profile, and service policies."
+    },
+    "/tenants/{uid}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/TenantPortfolioItem" },
+      "description": "Tenant portfolio items stored in the user's Google Drive."
+    },
+    "/tenants/{uid}/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/TenantInquiry" },
+      "description": "Private visitor inquiries and resume pass requests per tenant."
+    },
+    "/publicPortfolios/{slug}": {
+      "schema": { "$ref": "#/entities/PublicPortfolio" },
+      "description": "Publicly readable portfolio projection isolated from private PII."
+    },
+    "/publicPortfolios/{slug}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/PublicPortfolioItem" },
+      "description": "Publicly readable published items for an active portfolio."
+    },
+    "/domainDirectory/{hostname}": {
+      "schema": { "$ref": "#/entities/DomainMapping" },
+      "description": "Verified domain and subdomain routing registry."
+    },
+    "/consentLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ConsentAuditLog" },
+      "description": "Immutable policy acceptance audit records."
+    },
+    "/abuseReports/{reportId}": {
+      "schema": { "$ref": "#/entities/AbuseReport" },
+      "description": "Publicly submittable, Super-Admin-only readable abuse and takedown reports."
+    },
+    "/emailNotifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/EmailNotificationLog" },
+      "description": "Immutable Gmail approval confirmation delivery log written by the Super Admin notification service."
+    }
+  }
+}
